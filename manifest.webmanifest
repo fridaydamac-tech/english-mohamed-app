@@ -1,0 +1,20 @@
+{
+ "name": "إنجليزي كل يوم",
+ "short_name": "إنجليزي",
+ "start_url": ".",
+ "scope": ".",
+ "display": "standalone",
+ "background_color": "#eef2f6",
+ "theme_color": "#15529c",
+ "dir": "rtl",
+ "lang": "ar",
+ "description": "تعلم إنجليزي الشغل بالمصري — ١٠ دقايق كل يوم",
+ "icons": [
+  {
+   "src": "icon.svg",
+   "sizes": "any",
+   "type": "image/svg+xml",
+   "purpose": "any"
+  }
+ ]
+}

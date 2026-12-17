@@ -1,5 +1,5 @@
-const CACHE='eng-a1-v2';
-const CORE=['./','./index.html','./manifest.webmanifest','./icon.svg'];
+const CACHE='eng-a1-v3';
+const CORE=['./','./index.html','./audio1.js','./audio2.js','./manifest.webmanifest','./icon.svg'];
 self.addEventListener('install',function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){ return c.addAll(CORE); }).then(function(){ return self.skipWaiting(); }));
 });

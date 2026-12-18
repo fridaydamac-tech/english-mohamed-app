@@ -138,6 +138,10 @@ nav.tabs button.on{color:var(--primary);background:#eef4fb}
 .sit b{flex:0 0 auto}
 .audio-row{display:flex;gap:8px;margin-top:14px}
 .audio-row button{flex:1;background:#eef4fb;border:1px solid #d6e3f2;border-radius:14px;padding:12px;font-weight:700;color:var(--primary);min-height:50px}
+.audio-row button.seq{background:var(--primary);border-color:var(--primary);color:#fff;flex-basis:100%;font-size:1.05em;min-height:54px}
+.audio-row button.seq.playing{background:var(--primary-d)}
+body.dark .audio-row button.seq{background:#1f5fa8;border-color:#1f5fa8;color:#fff}
+body.dark .audio-row button.seq.playing{background:#154268}
 .opts{display:flex;flex-direction:column;gap:10px;margin-top:4px}
 .opt{background:var(--card);border:1.5px solid var(--line);border-radius:15px;padding:14px 16px;text-align:right;font-size:1.02em;min-height:58px;display:flex;align-items:center;justify-content:space-between;gap:10px;color:inherit}
 .opt .tick{opacity:0;font-size:1.1em}
@@ -652,7 +656,9 @@ const IC={
  trophy: SVG+'<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 5H5v2a3 3 0 0 0 3 3M16 5h3v2a3 3 0 0 1-3 3M12 13v4M9 20h6"/></svg>',
  check: SVG+'<path d="m5 13 4 4L19 7"/></svg>',
  chat: SVG+'<path d="M21 12a8 8 0 0 1-8 8H8l-4 3v-4.5A8 8 0 0 1 13 4a8 8 0 0 1 8 8z"/></svg>',
- arrow: SVG+'<path d="M9 6l6 6-6 6"/></svg>'
+ arrow: SVG+'<path d="M9 6l6 6-6 6"/></svg>',
+ play: SVG+'<path d="M8 5l11 7-11 7z" fill="currentColor" stroke="none"/></svg>',
+ stop: SVG+'<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg>'
 };
 function ic(name){ return '<span class="ic-svg">'+(IC[name]||'')+'</span>'; }
 
@@ -763,6 +769,7 @@ function audSrc(key){ const A=window.AUDIO||{}; return A[key]; }
 function playData(key, rate){
   const src=audSrc(key);
   if(!src) return false;
+  if(SEQ_ON) seqStop();
   try{
     if(AUDIO_EL){ AUDIO_EL.pause(); }
     AUDIO_EL = new Audio(src);
@@ -775,6 +782,33 @@ function playData(key, rate){
 function playOr(key, text, lang, slow){
   if(key && audSrc(key)){ playData(key, slow? 0.72 : 1); return; }
   if(lang==='ar') speakAr(text); else speakEn(text, slow);
+}
+
+/* ====== تشغيل متسلسل: الكلمة بعدين الجملة ====== */
+let SEQ_ON=false, SEQ_AUD=null, SEQ_T=null, SEQ_BTN=null;
+function seqStop(){
+  SEQ_ON=false;
+  if(SEQ_T){ clearTimeout(SEQ_T); SEQ_T=null; }
+  if(SEQ_AUD){ try{ SEQ_AUD.pause(); }catch(e){} SEQ_AUD=null; }
+  if(SEQ_BTN){ SEQ_BTN.classList.remove('playing'); if(SEQ_BTN.dataset.lbl) SEQ_BTN.innerHTML=SEQ_BTN.dataset.lbl; SEQ_BTN=null; }
+}
+function seqPlay(keys, gap, btn){
+  const srcs=(keys||[]).map(audSrc).filter(Boolean);
+  if(!srcs.length) return false;
+  seqStop();
+  SEQ_ON=true; SEQ_BTN=btn||null;
+  if(SEQ_BTN){ SEQ_BTN.dataset.lbl=SEQ_BTN.innerHTML; SEQ_BTN.innerHTML=ic('stop')+' إيقاف'; SEQ_BTN.classList.add('playing'); }
+  let i=0;
+  function next(){
+    if(!SEQ_ON) return;
+    if(i>=srcs.length){ seqStop(); return; }
+    const a=new Audio(srcs[i]); i++; SEQ_AUD=a;
+    const go=function(){ if(!SEQ_ON) return; SEQ_T=setTimeout(next, gap||520); };
+    a.onended=go; a.onerror=go;
+    try{ const p=a.play(); if(p&&p.catch) p.catch(function(){}); }catch(e){ go(); }
+  }
+  next();
+  return true;
 }
 
 /* ============ واجهة صغيرة ============ */
@@ -1402,13 +1436,15 @@ function screenRun(){
 function sentenceOf(it){ return it.t==='p'? it.en : (it.ex||it.en); }
 function audioRow(it, sid){
   const sent=sentenceOf(it);
+  const seqKeys = it.t==='p'? (it.id+'_w') : (it.id+'_w,'+it.id+'_s');
+  const seqBtn = '<button data-act="seq" data-keys="'+seqKeys+'" class="seq wide">'+ic('play')+' شغّل</button>';
   if(it.t==='p'){
-    return '<div class="audio-row">'+
+    return '<div class="audio-row">'+ seqBtn +
       '<button data-act="play" data-key="'+it.id+'_w" data-text="'+esc(sent)+'">'+ic('spk')+' الجملة</button>'+
       '<button data-act="play" data-key="'+it.id+'_w" data-slow="1" data-text="'+esc(sent)+'">أبطأ</button>'+
       '<button data-act="play" data-key="'+it.id+'_ar" data-lang="ar" data-text="'+esc(it.ar)+'" class="wide">'+ic('spk')+' المعنى بالعربي</button></div>';
   }
-  return '<div class="audio-row">'+
+  return '<div class="audio-row">'+ seqBtn +
     '<button data-act="play" data-key="'+it.id+'_w" data-text="'+esc(it.en)+'">'+ic('spk')+' الكلمة</button>'+
     '<button data-act="play" data-key="'+it.id+'_s" data-text="'+esc(sent)+'">'+ic('spk')+' الجملة</button>'+
     '<button data-act="play" data-key="'+it.id+'_s" data-slow="1" data-text="'+esc(sent)+'">أبطأ</button>'+
@@ -1727,6 +1763,7 @@ document.addEventListener('click', function(e){
     return;
   }
   if(act==='play'){ playOr(el.dataset.key, el.dataset.text, el.dataset.lang||'en', el.dataset.slow==='1'); return; }
+  if(act==='seq'){ if(SEQ_ON){ seqStop(); } else { seqPlay((el.dataset.keys||'').split(','), 520, el); } return; }
   if(act==='speakEn'){ speakEn(el.dataset.text, el.dataset.slow==='1'); return; }
   if(act==='speakSent'){ speakSentence(el.dataset.text, el.dataset.box, el.dataset.slow==='1'); return; }
   if(act==='speakAr'){ speakAr(el.dataset.text); return; }
